@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ételrendelő mini app</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: #fff8f1;
+    color: #2b2118;
+  }
+  header {
+    background: #e8590c;
+    color: #fff;
+    padding: 18px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header span { font-size: 13px; opacity: .85; }
+  .banner {
+    background: #ffe8d6;
+    padding: 10px 32px;
+    font-size: 14px;
+  }
+  main {
+    max-width: 1100px;
+    margin: 24px auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tag {
+    align-self: flex-start;
+    font-size: 11px;
+    text-transform: uppercase;
+    background: #fff0e6;
+    color: #c2410c;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .card h3 { margin: 4px 0 0; font-size: 17px; }
+  .price { font-weight: bold; color: #e8590c; }
+  .qty { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+  .qty button {
+    width: 30px; height: 30px;
+    border: none; border-radius: 50%;
+    background: #e8590c; color: #fff;
+    font-size: 18px; cursor: pointer;
+  }
+  .qty span { min-width: 20px; text-align: center; }
+  aside {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    height: fit-content;
+    position: sticky;
+    top: 16px;
+  }
+  aside h2 { margin-top: 0; }
+  #cart { list-style: none; padding: 0; margin: 0 0 12px; font-size: 14px; }
+  #cart li { display: flex; justify-content: space-between; padding: 4px 0; }
+  .empty { color: #999; font-size: 14px; }
+  input {
+    width: 100%;
+    padding: 9px;
+    margin-top: 8px;
+    border: 1px solid #e5d5c5;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .order-btn {
+    width: 100%;
+    margin-top: 14px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #2b2118;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .order-btn:hover { background: #000; }
+  #msg { margin-top: 14px; font-size: 14px; white-space: pre-line; }
+  #msg.ok { color: #2f7d32; }
+  #msg.err { color: #c0392b; }
+  footer { text-align: center; font-size: 12px; color: #a08b78; padding: 20px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍕 Ételrendelő mini app</h1>
+  <span>ételrendelés</span>
+</header>
+<div class="banner">6000 Ft felett ingyen szállítunk! Kuponok: <b>DIAK10</b>, <b>ELSO20</b></div>
+
+<main>
+  <section class="grid">
+  {% for dish in menu %}
+    <div class="card">
+      <span class="tag">{{ dish.category }}</span>
+      <h3>{{ dish.name }}</h3>
+      <div class="price">{{ "{:,}".format(dish.price).replace(",", " ") }} Ft</div>
+      <div class="qty">
+        <button type="button" onclick="change({{ dish.id }}, -1)">−</button>
+        <span id="q{{ dish.id }}">0</span>
+        <button type="button" onclick="change({{ dish.id }}, 1)">+</button>
+      </div>
+    </div>
+  {% endfor %}
+  </section>
+
+  <aside>
+    <h2>Kosár</h2>
+    <ul id="cart"></ul>
+    <p class="empty" id="empty">Még üres a kosár.</p>
+    <form id="form">
+      <input name="customer" placeholder="Név" required>
+      <input name="address" placeholder="Szállítási cím" required>
+      <input name="coupon" placeholder="Kuponkód">
+      <button class="order-btn" type="submit">Megrendelem</button>
+    </form>
+    <div id="msg"></div>
+  </aside>
+</main>
+
+<footer>verzió: {{ version }}</footer>
+
+<script>
+const menu = {{ menu | list | tojson }};
+const cart = {};
+const ft = n => n.toLocaleString("hu-HU") + " Ft";
+
+function change(id, d) {
+  cart[id] = Math.max(0, Math.min(20, (cart[id] || 0) + d));
+  document.getElementById("q" + id).textContent = cart[id];
+  render();
+}
+
+function render() {
+  const list = document.getElementById("cart");
+  list.innerHTML = "";
+  let sum = 0;
+  for (const dish of menu) {
+    const q = cart[dish.id] || 0;
+    if (!q) continue;
+    sum += q * dish.price;
+    list.innerHTML += `<li><span>${q}× ${dish.name}</span><span>${ft(q * dish.price)}</span></li>`;
+  }
+  document.getElementById("empty").style.display = sum ? "none" : "block";
+  if (sum) list.innerHTML += `<li><b>Összesen</b><b>${ft(sum)}</b></li>`;
+}
+
+document.getElementById("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const items = Object.entries(cart)
+    .filter(([, q]) => q > 0)
+    .map(([id, q]) => ({ item_id: Number(id), qty: q }));
+  const body = { customer: f.customer.value, address: f.address.value, items };
+  if (f.coupon.value.trim()) body.coupon = f.coupon.value.trim();
+
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  const msg = document.getElementById("msg");
+  if (!res.ok) {
+    msg.className = "err";
+    msg.textContent = data.error;
+    return;
+  }
+  msg.className = "ok";
+  msg.textContent = `Köszönjük! Rendelésszám: #${data.id}\n`
+    + `Kedvezmény: ${ft(data.discount)}\n`
+    + `Szállítás: ${ft(data.delivery_fee)}\n`
+    + `Fizetendő: ${ft(data.total)}`;
+};
+</script>
+</body>
+</html>
